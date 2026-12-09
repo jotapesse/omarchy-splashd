@@ -26,6 +26,19 @@ int splash_rotation_from_name(const char *name) {
   return -1;
 }
 
+int splash_output_transform(int rotation) {
+  switch (rotation) {
+  case SPLASH_ROTATE_CW:
+    return 3; /* WL_OUTPUT_TRANSFORM_270 */
+  case SPLASH_ROTATE_CCW:
+    return 1; /* WL_OUTPUT_TRANSFORM_90 */
+  case SPLASH_ROTATE_180:
+    return 2; /* WL_OUTPUT_TRANSFORM_180 */
+  default:
+    return 0; /* WL_OUTPUT_TRANSFORM_NORMAL */
+  }
+}
+
 void splash_input_to_logical(int rotation, double nx, double ny, double *lx, double *ly) {
   switch (rotation) {
   case SPLASH_ROTATE_CW:

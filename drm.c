@@ -254,6 +254,34 @@ static int read_panel_rotation(int fd, uint32_t conn_id) {
   return rotation;
 }
 
+void drm_print_rotations(void) {
+  for (int card = 0; card < MAX_CARDS; card++) {
+    char node[32];
+    snprintf(node, sizeof(node), "/dev/dri/card%d", card);
+    int fd = open(node, O_RDWR | O_CLOEXEC);
+    if (fd < 0) continue;
+    drmModeRes *res = drmModeGetResources(fd);
+    if (!res) {
+      close(fd);
+      continue;
+    }
+    for (int i = 0; i < res->count_connectors; i++) {
+      drmModeConnector *conn = drmModeGetConnector(fd, res->connectors[i]);
+      if (!conn) continue;
+      if (conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0) {
+        int transform = splash_output_transform(read_panel_rotation(fd, conn->connector_id));
+        if (transform != 0) {
+          printf("%s-%u\t%d\n", drmModeGetConnectorTypeName(conn->connector_type),
+                 conn->connector_type_id, transform);
+        }
+      }
+      drmModeFreeConnector(conn);
+    }
+    drmModeFreeResources(res);
+    close(fd);
+  }
+}
+
 typedef struct {
   drmModeConnector *conn;
   drmModeModeInfo mode;

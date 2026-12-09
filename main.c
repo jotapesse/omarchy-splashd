@@ -684,6 +684,10 @@ int main(int argc, char **argv) {
   if (argc >= 2 && strcmp(argv[1], "--render-preview") == 0) {
     return run_preview(argc, argv);
   }
+  if (argc >= 2 && strcmp(argv[1], "--print-rotation") == 0) {
+    drm_print_rotations();
+    return 0;
+  }
 
   signal(SIGPIPE, SIG_IGN);
 

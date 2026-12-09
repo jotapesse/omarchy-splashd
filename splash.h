@@ -93,6 +93,16 @@ typedef enum {
 /* Parse none/normal, cw/90, ccw/270, 180; -1 when the name is unknown. */
 int splash_rotation_from_name(const char *name);
 
+/* The wl_output transform (0-3) that shows content upright on a panel whose
+ * native orientation needs the given content rotation. It is the inverse turn:
+ * "Right Side Up" (content clockwise) is WL_OUTPUT_TRANSFORM_270, as wlroots
+ * and Plymouth apply it. */
+int splash_output_transform(int rotation);
+
+/* Print connected outputs whose panel reports a non-normal orientation as
+ * "NAME<TAB>TRANSFORM", for a compositor to apply. */
+void drm_print_rotations(void);
+
 /* Map normalized absolute input (panel-native axes) into the normalized
  * logical frame the UI is composed in. */
 void splash_input_to_logical(int rotation, double nx, double ny, double *lx, double *ly);

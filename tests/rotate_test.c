@@ -94,6 +94,11 @@ int main(void) {
   assert(splash_rotation_from_name("normal") == SPLASH_ROTATE_NONE);
   assert(splash_rotation_from_name("bogus") == -1);
 
+  assert(splash_output_transform(SPLASH_ROTATE_CW) == 3);
+  assert(splash_output_transform(SPLASH_ROTATE_CCW) == 1);
+  assert(splash_output_transform(SPLASH_ROTATE_180) == 2);
+  assert(splash_output_transform(SPLASH_ROTATE_NONE) == 0);
+
   puts("rotate tests passed");
   return 0;
 }
