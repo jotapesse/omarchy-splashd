@@ -254,6 +254,24 @@ static int read_panel_rotation(int fd, uint32_t conn_id) {
   return rotation;
 }
 
+static bool is_internal_connector(const drmModeConnector *conn) {
+  return conn->connector_type == DRM_MODE_CONNECTOR_eDP ||
+         conn->connector_type == DRM_MODE_CONNECTOR_DSI ||
+         conn->connector_type == DRM_MODE_CONNECTOR_LVDS;
+}
+
+/* The rotation the splash actually composes with: the panel orientation,
+ * overridden by OMARCHY_SPLASH_ROTATION on internal panels whose driver
+ * reports none (or the wrong one). Rendering and --print-rotation must agree
+ * on it, or a greeter applying the reported transform stays sideways while
+ * the splash itself is upright. */
+static int effective_rotation(int fd, const drmModeConnector *conn) {
+  int rotation = read_panel_rotation(fd, conn->connector_id);
+  int forced_rotation = splash_rotation_from_name(getenv("OMARCHY_SPLASH_ROTATION"));
+  if (is_internal_connector(conn) && forced_rotation >= 0) rotation = forced_rotation;
+  return rotation;
+}
+
 void drm_print_rotations(void) {
   for (int card = 0; card < MAX_CARDS; card++) {
     char node[32];
@@ -269,7 +287,7 @@ void drm_print_rotations(void) {
       drmModeConnector *conn = drmModeGetConnector(fd, res->connectors[i]);
       if (!conn) continue;
       if (conn->connection == DRM_MODE_CONNECTED && conn->count_modes > 0) {
-        int transform = splash_output_transform(read_panel_rotation(fd, conn->connector_id));
+        int transform = splash_output_transform(effective_rotation(fd, conn));
         if (transform != 0) {
           printf("%s-%u\t%d\n", drmModeGetConnectorTypeName(conn->connector_type),
                  conn->connector_type_id, transform);
@@ -506,14 +524,10 @@ static int probe_card_outputs(DrmState *drm, int card_idx, int fd, drmModeRes *r
     out->mode_w = cand->mode.hdisplay;
     out->mode_h = cand->mode.vdisplay;
     out->scale = pick_scale(cand->conn, &cand->mode, forced_scale);
-    out->is_internal = (cand->conn->connector_type == DRM_MODE_CONNECTOR_eDP ||
-                        cand->conn->connector_type == DRM_MODE_CONNECTOR_DSI ||
-                        cand->conn->connector_type == DRM_MODE_CONNECTOR_LVDS);
-    out->rotation = read_panel_rotation(fd, out->conn_id);
+    out->is_internal = is_internal_connector(cand->conn);
     /* An internal panel whose driver reports no orientation (or the wrong one)
      * can be forced with OMARCHY_SPLASH_ROTATION=cw|ccw|180|normal. */
-    int forced_rotation = splash_rotation_from_name(getenv("OMARCHY_SPLASH_ROTATION"));
-    if (out->is_internal && forced_rotation >= 0) out->rotation = forced_rotation;
+    out->rotation = effective_rotation(fd, cand->conn);
     out->rot_w = out->mode_w;
     out->rot_h = out->mode_h;
     if (out->rotation == SPLASH_ROTATE_CW || out->rotation == SPLASH_ROTATE_CCW) {
