@@ -74,6 +74,40 @@ static void test_input_matches_blit(int rotation) {
     }
 }
 
+static void test_large_rotation(int rotation) {
+  /* Larger than ROTATE_TILE (64) on both axes, with partial final tiles and
+   * padded rows, so tile-boundary and stride mistakes cannot pass. */
+  const int sw = 70, sh = 67, sstride = sw + 3, dstride = sh + 5;
+  const int dw = sh, dh = sw;
+  static uint32_t src[67 * 73];
+  static uint32_t dst[70 * 72];
+  memset(src, 0xff, sizeof(src));
+  for (int y = 0; y < sh; y++)
+    for (int x = 0; x < sw; x++) src[y * sstride + x] = (uint32_t)(y * sw + x + 1);
+
+  memset(dst, 0xee, sizeof(dst));
+  splash_rotate_blit(dst, dstride, dw, dh, src, sstride, sw, sh, rotation);
+
+  for (int y = 0; y < dh; y++)
+    for (int x = 0; x < dw; x++) {
+      int sx = rotation == SPLASH_ROTATE_CW ? y : sw - 1 - y;
+      int sy = rotation == SPLASH_ROTATE_CW ? sh - 1 - x : x;
+      uint32_t want = src[sy * sstride + sx];
+      uint32_t got = dst[y * dstride + x];
+      if (got != want) {
+        fprintf(stderr, "large rot %d: at (%d,%d) got %u want %u\n", rotation, x, y, got, want);
+        assert(0);
+      }
+    }
+  for (int y = 0; y < dh; y++)
+    for (int x = dw; x < dstride; x++) {
+      if (dst[y * dstride + x] != 0xeeeeeeee) {
+        fprintf(stderr, "large rot %d: wrote past width at (%d,%d)\n", rotation, x, y);
+        assert(0);
+      }
+    }
+}
+
 int main(void) {
   const uint32_t cw[] = { 4, 1, 5, 2, 6, 3 };
   const uint32_t ccw[] = { 3, 6, 2, 5, 1, 4 };
@@ -82,6 +116,8 @@ int main(void) {
   test_rotation(SPLASH_ROTATE_CW, cw, 2, 3);
   test_rotation(SPLASH_ROTATE_CCW, ccw, 2, 3);
   test_rotation(SPLASH_ROTATE_180, r180, 3, 2);
+  test_large_rotation(SPLASH_ROTATE_CW);
+  test_large_rotation(SPLASH_ROTATE_CCW);
 
   test_input_matches_blit(SPLASH_ROTATE_NONE);
   test_input_matches_blit(SPLASH_ROTATE_CW);
